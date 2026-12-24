@@ -14,7 +14,6 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 20
     env:
-      PAPERLENS_HOME: ${{ runner.temp }}\paperlens-test-library
       CODEX_ENABLED: "0"
       DENSE: "0"
       RERANK: "0"
@@ -38,4 +37,6 @@ jobs:
       - name: Install Python dependencies
         run: python -m pip install -r requirements.txt
       - name: Run backend tests
+        env:
+          PAPERLENS_HOME: ${{ runner.temp }}\paperlens-test-library
         run: python -m unittest -v
