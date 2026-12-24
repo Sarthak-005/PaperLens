@@ -2,19 +2,39 @@
 
 PaperLens is a single-user workbench for reading and comparing research papers. Import PDFs to extract text and tables, generate a structured report, and ask questions across selected papers. PaperLens keeps your library and conversations in local SQLite and exports both reports and chats as Markdown, DOCX, or PDF.
 
+PaperLens uses **retrieval-augmented generation (RAG)** in **Evidence** chat mode: it finds relevant passages from the selected papers and gives those passages to the model to answer your question. Keyword retrieval works by default; semantic vector search and reranking are optional.
+
+## Screenshots
+
+**After processing a PDF.** The Analysis tab shows the structured report. Switch to Tables or Source to inspect the extracted content.
+
+![PaperLens Analysis tab showing the processed greenhouse seedling trial and its report sections](./docs/screenshots/paper-analysis.png)
+
+**After asking a question.** Evidence mode retrieves passages from the selected paper. The assistant's answer and its paper reference are saved under Conversations.
+
+![PaperLens Evidence chat answering how much the watered and control groups grew, with a P1 paper reference](./docs/screenshots/evidence-chat.png)
+
+Both screenshots use the same fictional PDF and a local model. No private library records are shown.
+
 ## Architecture
 
 ```mermaid
-flowchart LR
-    Browser[Browser] --> UI[React workbench]
-    VSCode[VS Code extension] --> UI
-    VSCode --> API[FastAPI on loopback]
-    UI --> API
-    API --> Parser[Docling, PyMuPDF or pypdf]
-    Parser --> Library[(SQLite: papers, threads, search)]
-    API <--> Library
-    API --> Providers[Codex CLI, OpenRouter or local Hugging Face]
-    API --> Exports[Markdown, DOCX or PDF]
+flowchart TD
+    UI[React workbench in browser or VS Code] <--> API[Local FastAPI]
+    API -->|Import PDF| Parser[Docling, PyMuPDF or pypdf]
+    Parser -->|Text and tables| Analyze[Build structured report]
+    Parser -->|Text chunks| Index[Build FTS5 index and optional vectors]
+    Analyze -->|Save report and source| DB[(Local SQLite library)]
+    Index --> DB
+    API -->|Evidence question and selected papers| RAG[Retrieve per paper and optionally rerank]
+    DB -->|Indexed passages| RAG
+    RAG -->|Relevant excerpts| Answer[Generate answer and save conversation]
+    API -->|Summary or Full context| Answer
+    Analyze <--> Model[Codex CLI, OpenRouter or local model]
+    Answer <--> Model
+    Answer --> DB
+    Answer -->|Stream answer| API
+    DB -->|Reports and conversations| Exports[Markdown, DOCX or PDF exports]
 ```
 
 The extension wraps the same React app in a webview and adds a native paper tree, PDF picker, status bar, and log channel. It does not host an inference model or start the API. Both clients use the same data and provider settings.
@@ -93,6 +113,28 @@ The VS Code extension also works with OpenRouter, a local model or offline excer
 
 Set `LLM_PROVIDERS=` for offline excerpts: you can import, inspect, retrieve and export text without generated answers. To enable failover, list providers in priority order (for example, `LLM_PROVIDERS=codex,openrouter,local`). PaperLens skips unconfigured providers and tries the next provider when analysis fails or chat fails before text starts streaming. A failure mid-answer does not silently restart on another provider. The header shows the first configured provider, while a paper's source shows which provider produced that report.
 
+## Configure retrieval and parsing
+
+Edit `.env` using [.env.example](./.env.example) as a reference. Restart the backend after changes; shell environment variables take precedence. The **provider** controls who generates the report and answer, the **parser** controls PDF extraction, and the **retrieval** settings control which passages enter an Evidence answer. You can mix these independently.
+
+| If you want to… | Set in `.env` | Then… |
+| --- | --- | --- |
+| Start with lightweight keyword RAG | `DENSE=0`, `RERANK=0` (defaults) | Select **Evidence** in chat. SQLite FTS5 matches terms in the selected papers without an embedding download. |
+| Find passages that use different wording | `DENSE=1`, `RERANK=0` | Install FastEmbed, then reanalyze previously imported PDFs to add vectors. Evidence combines keyword and semantic results rather than replacing keyword search. |
+| Improve passage ordering without vectors | `DENSE=0`, `RERANK=1` | Install FastEmbed. The reranker scores the keyword candidates against the question. No reindexing is needed. |
+| Use both semantic search and reranking | `DENSE=1`, `RERANK=1` | Install FastEmbed and reanalyze existing PDFs. This uses more compute at indexing time and adds latency to Evidence questions. |
+| Extract text quickly from a text-based PDF | `PARSER=basic` | No OCR or table extraction. Use `PARSER=pymupdf` if you also want Markdown structure and table detection. |
+| Extract complex layouts or try OCR on scans | `PARSER=docling` with `DOCLING_URL=`, or `PARSER=pymupdf` with `PYMUPDF_LAYOUT=1` and `PYMUPDF_OCR=1` | Reanalyze PDFs imported under previous parser settings. OCR is slower; check the Source tab for extraction errors. |
+| Keep both PDFs and inference local | `LLM_PROVIDERS=local`, set `LOCAL_MODEL_PATH`, and leave `DOCLING_URL=` | Follow the local model setup above. Use `LLM_PROVIDERS=` instead if you only want extracted passages, with no generated answer. |
+
+For vector search or reranking, install the optional retrieval dependency if it is not already installed (it is also included in [models.txt](./models.txt)):
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install "fastembed>=0.6,<1"
+```
+
+The embedding and reranking models download on first use and then run locally. With dense search enabled, the first new import or reanalysis builds vectors; existing keyword-only entries remain searchable by keyword until reanalyzed. **Evidence** fetches up to three passages per selected paper, then the model answers from those passages with paper-level references such as `[P1]`. **Summary** and **Full** pass report text or extracted source directly and do not use these retrieval settings.
+
 ## Workbench options
 
 | Option | What it does |
@@ -117,7 +159,6 @@ Set `LLM_PROVIDERS=` for offline excerpts: you can import, inspect, retrieve and
 | `PARSER` | `docling` (default, richer layout and table extraction), `pymupdf` (faster Markdown and tables), `basic` (text only, no OCR). |
 | `PYMUPDF_LAYOUT` / `PYMUPDF_OCR` | Set layout to `1` for enhanced recognition; OCR applies only with layout enabled. |
 | `DOCLING_URL` | Optional Docling Serve URL. With `PARSER=docling`, sends the original PDF for remote conversion. See [.env.example](./.env.example) for API key, OCR and timeout settings. |
-| `DENSE` / `RERANK` | Set to `1` to opt into embedding retrieval or reranking. Requires FastEmbed (included in [models.txt](./models.txt)) and model downloads. Reanalyze existing PDFs to populate their vector index. |
 | `PAPERLENS_HOME` | Override the directory holding uploaded PDFs and SQLite. Defaults to `data/` in the repo. |
 
 ## Build and verify
