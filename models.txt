@@ -1,0 +1,6 @@
+-r requirements.txt
+fastembed>=0.6,<1
+# Local LLM provider (LOCAL_MODEL_PATH): GPU bf16/fp16 or automatic 4-bit NF4 on CPU / low-VRAM GPUs
+torch>=2.3
+transformers>=4.45
+bitsandbytes>=0.45

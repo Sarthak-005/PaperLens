@@ -1,0 +1,69 @@
+{
+  "name": "paperlens-local",
+  "displayName": "PaperLens Research Workbench",
+  "publisher": "paperlens-local",
+  "version": "0.1.0",
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "main": "./extension.cjs",
+  "extensionKind": [
+    "ui"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "paperlens.open",
+        "title": "PaperLens: Open workbench",
+        "icon": "$(book)"
+      },
+      {
+        "command": "paperlens.import",
+        "title": "PaperLens: Import PDFs",
+        "icon": "$(add)"
+      },
+      {
+        "command": "paperlens.refresh",
+        "title": "PaperLens: Refresh library",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "paperlens.showLogs",
+        "title": "PaperLens: Show logs",
+        "icon": "$(output)"
+      }
+    ],
+    "views": {
+      "explorer": [
+        {
+          "id": "paperlens.library",
+          "name": "PaperLens papers"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "paperlens.open",
+          "when": "view == paperlens.library",
+          "group": "navigation"
+        },
+        {
+          "command": "paperlens.import",
+          "when": "view == paperlens.library",
+          "group": "navigation"
+        },
+        {
+          "command": "paperlens.refresh",
+          "when": "view == paperlens.library",
+          "group": "navigation"
+        },
+        {
+          "command": "paperlens.showLogs",
+          "when": "view == paperlens.library",
+          "group": "navigation"
+        }
+      ]
+    }
+  }
+}
