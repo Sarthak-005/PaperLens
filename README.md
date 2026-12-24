@@ -8,13 +8,13 @@ PaperLens uses **retrieval-augmented generation (RAG)** in **Evidence** chat mod
 
 **After processing a PDF.** The Analysis tab shows the structured report. Switch to Tables or Source to inspect the extracted content.
 
-![PaperLens Analysis tab showing the processed greenhouse seedling trial and its report sections](./docs/screenshots/paper-analysis.png)
+![PaperLens Analysis tab showing the HiPRAG report and 10 detected tables](./docs/screenshots/paper-analysis.png)
 
 **After asking a question.** Evidence mode retrieves passages from the selected paper. The assistant's answer and its paper reference are saved under Conversations.
 
-![PaperLens Evidence chat answering how much the watered and control groups grew, with a P1 paper reference](./docs/screenshots/evidence-chat.png)
+![PaperLens Evidence chat answering a question about HiPRAG with a P1 paper reference](./docs/screenshots/evidence-chat.png)
 
-Both screenshots use the same fictional PDF and a local model. No private library records are shown.
+Both screenshots use the HiPRAG paper and OpenRouter. PaperLens parsed the PDF with PyMuPDF, and the chat uses Evidence mode with keyword retrieval.
 
 ## Architecture
 
